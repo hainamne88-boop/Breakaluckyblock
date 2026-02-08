@@ -1,0 +1,495 @@
+-- Teleport to Base Script với Fly
+-- Tác giả: [Your Name]
+-- Ngày: 2024
+
+-- Cấu hình
+local teleportKey = "token" -- Key cần nhập để kích hoạt
+local targetPosition = Vector3.new(-86.4, 9.8, -124.2) -- Vị trí đích
+local FLY_HEIGHT = 60 -- Độ cao bay lên (studs)
+local FLY_SPEED = 30 -- Tốc độ bay ngang (studs/giây) - ĐÃ GIẢM XUỐNG 30
+local validKeyEntered = false -- Trạng thái key đã nhập
+local isFlying = false -- Trạng thái đang bay
+
+-- Tạo UI
+local screenGui = Instance.new("ScreenGui")
+screenGui.Name = "TeleportToBaseUI"
+screenGui.ResetOnSpawn = false
+
+-- Frame chính (có thể di chuyển)
+local mainFrame = Instance.new("Frame")
+mainFrame.Name = "MainFrame"
+mainFrame.Size = UDim2.new(0, 180, 0, 50)
+mainFrame.Position = UDim2.new(0.5, -90, 0.1, 0)
+mainFrame.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+mainFrame.BackgroundTransparency = 0.05
+mainFrame.BorderSizePixel = 0
+mainFrame.ClipsDescendants = true
+mainFrame.Parent = screenGui
+
+-- Làm cho frame có thể di chuyển
+local dragToggle = nil
+local dragInput = nil
+local dragStart = nil
+local startPos = nil
+
+local function updateInput(input)
+    local delta = input.Position - dragStart
+    mainFrame.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
+end
+
+mainFrame.InputBegan:Connect(function(input)
+    if (input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch) then
+        dragToggle = true
+        dragStart = input.Position
+        startPos = mainFrame.Position
+        
+        input.Changed:Connect(function()
+            if input.UserInputState == Enum.UserInputState.End then
+                dragToggle = false
+            end
+        end)
+    end
+end)
+
+mainFrame.InputChanged:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
+        dragInput = input
+    end
+end)
+
+game:GetService("UserInputService").InputChanged:Connect(function(input)
+    if input == dragInput and dragToggle then
+        updateInput(input)
+    end
+end)
+
+-- Thêm bóng đổ cho frame
+local uiCorner = Instance.new("UICorner")
+uiCorner.CornerRadius = UDim.new(0, 8)
+uiCorner.Parent = mainFrame
+
+local uiStroke = Instance.new("UIStroke")
+uiStroke.Thickness = 2
+uiStroke.Color = Color3.fromRGB(0, 150, 255)
+uiStroke.Parent = mainFrame
+
+-- Frame nhập key (ban đầu hiển thị)
+local keyFrame = Instance.new("Frame")
+keyFrame.Name = "KeyFrame"
+keyFrame.Size = UDim2.new(1, 0, 1, 0)
+keyFrame.BackgroundTransparency = 1
+keyFrame.Parent = mainFrame
+
+local keyTextBox = Instance.new("TextBox")
+keyTextBox.Name = "KeyTextBox"
+keyTextBox.Size = UDim2.new(0.7, 0, 0.6, 0)
+keyTextBox.Position = UDim2.new(0.15, 0, 0.2, 0)
+keyTextBox.BackgroundColor3 = Color3.fromRGB(240, 240, 240)
+keyTextBox.BackgroundTransparency = 0.1
+keyTextBox.TextColor3 = Color3.fromRGB(0, 0, 0)
+keyTextBox.PlaceholderColor3 = Color3.fromRGB(150, 150, 150)
+keyTextBox.PlaceholderText = "Nhập key..."
+keyTextBox.Text = ""
+keyTextBox.ClearTextOnFocus = false
+keyTextBox.Font = Enum.Font.Gotham
+keyTextBox.TextSize = 14
+keyTextBox.Parent = keyFrame
+
+local keyTextBoxCorner = Instance.new("UICorner")
+keyTextBoxCorner.CornerRadius = UDim.new(0, 4)
+keyTextBoxCorner.Parent = keyTextBox
+
+local enterButton = Instance.new("TextButton")
+enterButton.Name = "EnterButton"
+enterButton.Size = UDim2.new(0.6, 0, 0.6, 0)
+enterButton.Position = UDim2.new(0.2, 0, 0.2, 0)
+enterButton.BackgroundColor3 = Color3.fromRGB(0, 120, 215)
+enterButton.Text = "ENTER KEY"
+enterButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+enterButton.Font = Enum.Font.GothamBold
+enterButton.TextSize = 14
+enterButton.AutoButtonColor = true
+enterButton.Visible = false
+enterButton.Parent = keyFrame
+
+local enterButtonCorner = Instance.new("UICorner")
+enterButtonCorner.CornerRadius = UDim.new(0, 4)
+enterButtonCorner.Parent = enterButton
+
+-- Frame chức năng (ban đầu ẩn)
+local functionFrame = Instance.new("Frame")
+functionFrame.Name = "FunctionFrame"
+functionFrame.Size = UDim2.new(1, 0, 1, 0)
+functionFrame.BackgroundTransparency = 1
+functionFrame.Visible = false
+functionFrame.Parent = mainFrame
+
+-- Nút Teleport
+local teleportButton = Instance.new("TextButton")
+teleportButton.Name = "TeleportButton"
+teleportButton.Size = UDim2.new(0.8, 0, 0.3, 0)
+teleportButton.Position = UDim2.new(0.1, 0, 0.1, 0)
+teleportButton.BackgroundColor3 = Color3.fromRGB(0, 120, 215)
+teleportButton.Text = "TELEPORT"
+teleportButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+teleportButton.Font = Enum.Font.GothamBold
+teleportButton.TextSize = 14
+teleportButton.AutoButtonColor = true
+teleportButton.Parent = functionFrame
+
+local teleportButtonCorner = Instance.new("UICorner")
+teleportButtonCorner.CornerRadius = UDim.new(0, 6)
+teleportButtonCorner.Parent = teleportButton
+
+-- Nút Fly to Base
+local flyButton = Instance.new("TextButton")
+flyButton.Name = "FlyButton"
+flyButton.Size = UDim2.new(0.8, 0, 0.3, 0)
+flyButton.Position = UDim2.new(0.1, 0, 0.55, 0)
+flyButton.BackgroundColor3 = Color3.fromRGB(215, 80, 0)
+flyButton.Text = "FLY TO BASE"
+flyButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+flyButton.Font = Enum.Font.GothamBold
+flyButton.TextSize = 14
+flyButton.AutoButtonColor = true
+flyButton.Parent = functionFrame
+
+local flyButtonCorner = Instance.new("UICorner")
+flyButtonCorner.CornerRadius = UDim.new(0, 6)
+flyButtonCorner.Parent = flyButton
+
+-- Hiệu ứng neon cho chữ
+local teleportGlow = Instance.new("UIStroke")
+teleportGlow.Thickness = 1.5
+teleportGlow.Color = Color3.fromRGB(0, 200, 255)
+teleportGlow.Enabled = false
+teleportGlow.Parent = teleportButton
+
+local flyGlow = Instance.new("UIStroke")
+flyGlow.Thickness = 1.5
+flyGlow.Color = Color3.fromRGB(255, 150, 0)
+flyGlow.Enabled = false
+flyGlow.Parent = flyButton
+
+-- Nút cài đặt (ẩn/hiện UI)
+local settingsButton = Instance.new("TextButton")
+settingsButton.Name = "SettingsButton"
+settingsButton.Size = UDim2.new(0, 30, 0, 30)
+settingsButton.Position = UDim2.new(1, -35, 0, 5)
+settingsButton.BackgroundColor3 = Color3.fromRGB(240, 240, 240)
+settingsButton.Text = "⚙️"
+settingsButton.TextColor3 = Color3.fromRGB(0, 120, 215)
+settingsButton.Font = Enum.Font.GothamBold
+settingsButton.TextSize = 16
+settingsButton.AutoButtonColor = true
+settingsButton.Parent = mainFrame
+
+local settingsButtonCorner = Instance.new("UICorner")
+settingsButtonCorner.CornerRadius = UDim.new(0, 15)
+settingsButtonCorner.Parent = settingsButton
+
+-- Logic xử lý
+local function checkKey(input)
+    if string.lower(input) == teleportKey then
+        return true
+    end
+    return false
+end
+
+-- Xử lý nhập key
+keyTextBox:GetPropertyChangedSignal("Text"):Connect(function()
+    local text = keyTextBox.Text
+    
+    if checkKey(text) then
+        keyTextBox.TextColor3 = Color3.fromRGB(0, 200, 0)
+        enterButton.Visible = true
+        keyTextBox.Visible = false
+        
+        -- Hiệu ứng chuyển tiếp
+        task.spawn(function()
+            for i = 1, 10 do
+                enterButton.BackgroundTransparency = i/10
+                task.wait(0.02)
+            end
+            enterButton.BackgroundTransparency = 0
+        end)
+    else
+        keyTextBox.TextColor3 = Color3.fromRGB(0, 0, 0)
+        enterButton.Visible = false
+    end
+end)
+
+-- Xử lý nút Enter
+enterButton.MouseButton1Click:Connect(function()
+    validKeyEntered = true
+    keyFrame.Visible = false
+    functionFrame.Visible = true
+    
+    -- Hiệu ứng chuyển đổi
+    mainFrame:TweenSize(UDim2.new(0, 200, 0, 120), Enum.EasingDirection.Out, Enum.EasingStyle.Quad, 0.3, true)
+    
+    task.wait(0.3)
+    
+    -- Hiệu ứng cho các nút
+    task.spawn(function()
+        while validKeyEntered do
+            teleportGlow.Enabled = not teleportGlow.Enabled
+            flyGlow.Enabled = not teleportGlow.Enabled
+            task.wait(0.5)
+        end
+    end)
+end)
+
+-- Hàm fly to base với hiệu ứng giật và rớt nhanh
+local function flyToBase()
+    if isFlying then return end
+    
+    local player = game.Players.LocalPlayer
+    local character = player.Character
+    if not character then 
+        flyButton.Text = "NO CHARACTER"
+        task.wait(0.5)
+        flyButton.Text = "FLY TO BASE"
+        return 
+    end
+    
+    local humanoidRootPart = character:FindFirstChild("HumanoidRootPart")
+    if not humanoidRootPart then 
+        flyButton.Text = "NO ROOTPART"
+        task.wait(0.5)
+        flyButton.Text = "FLY TO BASE"
+        return 
+    end
+    
+    isFlying = true
+    flyButton.Text = "FLYING..."
+    flyButton.BackgroundColor3 = Color3.fromRGB(255, 100, 0)
+    
+    -- Lưu trạng thái gốc
+    local originalGravity = workspace.Gravity
+    local humanoid = character:FindFirstChildOfClass("Humanoid")
+    local originalWalkSpeed = humanoid and humanoid.WalkSpeed or 16
+    
+    -- Tắt trọng lực tạm thời
+    workspace.Gravity = 0
+    
+    -- Bước 1: Bay lên cao 60 studs (no delay)
+    local startPos = humanoidRootPart.Position
+    local highPosition = Vector3.new(startPos.X, startPos.Y + FLY_HEIGHT, startPos.Z)
+    
+    -- Tính toán hướng và khoảng cách
+    local direction = (targetPosition - highPosition).Unit
+    local horizontalDistance = (Vector3.new(targetPosition.X, 0, targetPosition.Z) - Vector3.new(highPosition.X, 0, highPosition.Z)).Magnitude
+    
+    -- Bay lên thẳng đứng nhanh
+    local ascendSpeed = 80 -- Tốc độ bay lên nhanh
+    local startTime = tick()
+    while (humanoidRootPart.Position.Y < highPosition.Y - 5) do
+        local currentTime = tick() - startTime
+        local progress = math.min(1, currentTime * ascendSpeed / FLY_HEIGHT)
+        
+        local newY = startPos.Y + (FLY_HEIGHT * progress)
+        humanoidRootPart.CFrame = CFrame.new(startPos.X, newY, startPos.Z)
+        
+        if humanoid then
+            humanoid.WalkSpeed = 0
+        end
+        
+        task.wait()
+    end
+    
+    -- Đảm bảo đạt độ cao chính xác
+    humanoidRootPart.CFrame = CFrame.new(startPos.X, highPosition.Y, startPos.Z)
+    
+    -- Bước 2: Bay về phía đích với hiệu ứng GIẬT
+    startTime = tick()
+    local shakeTimer = 0
+    local shakeIntensity = 2 -- Độ mạnh của hiệu ứng giật
+    local shakeFrequency = 10 -- Tần số giật (lần/giây)
+    
+    while true do
+        local currentTime = tick() - startTime
+        local distanceCovered = currentTime * FLY_SPEED
+        
+        if distanceCovered >= horizontalDistance then
+            break
+        end
+        
+        local progress = distanceCovered / horizontalDistance
+        local currentX = highPosition.X + (targetPosition.X - highPosition.X) * progress
+        local currentZ = highPosition.Z + (targetPosition.Z - highPosition.Z) * progress
+        
+        -- Hiệu ứng GIẬT LÊN XUỐNG
+        shakeTimer = shakeTimer + task.wait()
+        local shakeOffset = math.sin(shakeTimer * shakeFrequency * math.pi * 2) * shakeIntensity
+        
+        humanoidRootPart.CFrame = CFrame.new(currentX, highPosition.Y + shakeOffset, currentZ)
+        
+        -- Tăng độ giật khi gần đến đích
+        if progress > 0.7 then
+            shakeIntensity = 3
+            shakeFrequency = 15
+        end
+        
+        task.wait()
+    end
+    
+    -- Bước 3: RỚT XUỐNG LUÔN (nhanh, không chậm dần)
+    local fallStartY = humanoidRootPart.Position.Y
+    local fallDistance = fallStartY - targetPosition.Y
+    local fallSpeed = 100 -- Tốc độ rơi rất nhanh
+    
+    startTime = tick()
+    while (humanoidRootPart.Position.Y > targetPosition.Y + 1) do
+        local currentTime = tick() - startTime
+        local progress = math.min(1, currentTime * fallSpeed / fallDistance)
+        
+        local currentY = fallStartY - (fallDistance * progress)
+        local finalY = math.max(targetPosition.Y, currentY)
+        
+        humanoidRootPart.CFrame = CFrame.new(targetPosition.X, finalY, targetPosition.Z)
+        
+        -- Hiệu ứng rung khi rơi
+        local shakeX = math.random(-1, 1) * 0.5
+        local shakeZ = math.random(-1, 1) * 0.5
+        humanoidRootPart.CFrame = humanoidRootPart.CFrame * CFrame.new(shakeX, 0, shakeZ)
+        
+        task.wait()
+    end
+    
+    -- Đặt chính xác vị trí cuối cùng
+    humanoidRootPart.CFrame = CFrame.new(targetPosition)
+    
+    -- Bước 4: TỰ ĐỘNG OFF FLY - Khôi phục trạng thái
+    workspace.Gravity = originalGravity
+    if humanoid then
+        humanoid.WalkSpeed = originalWalkSpeed
+    end
+    
+    -- Hiệu ứng hoàn thành
+    flyButton.Text = "ARRIVED!"
+    flyButton.BackgroundColor3 = Color3.fromRGB(0, 200, 100)
+    
+    task.wait(0.5)
+    
+    -- TỰ ĐỘNG TẮT CHẾ ĐỘ BAY
+    isFlying = false
+    flyButton.Text = "FLY TO BASE"
+    flyButton.BackgroundColor3 = Color3.fromRGB(215, 80, 0)
+    
+    -- Thông báo đã tự động off
+    print("[Fly System] Đã tự động tắt chế độ bay sau khi đến đích")
+end
+
+-- Hàm teleport thông thường
+local function teleportToBase()
+    local player = game.Players.LocalPlayer
+    local character = player.Character
+    
+    if character then
+        local humanoidRootPart = character:FindFirstChild("HumanoidRootPart")
+        if humanoidRootPart then
+            humanoidRootPart.CFrame = CFrame.new(targetPosition)
+            
+            -- Hiệu ứng teleport
+            teleportButton.BackgroundColor3 = Color3.fromRGB(0, 200, 100)
+            teleportButton.Text = "SUCCESS!"
+            
+            task.wait(0.3)
+            
+            teleportButton.BackgroundColor3 = Color3.fromRGB(0, 120, 215)
+            teleportButton.Text = "TELEPORT"
+        else
+            teleportButton.BackgroundColor3 = Color3.fromRGB(200, 50, 50)
+            teleportButton.Text = "ERROR!"
+            
+            task.wait(0.5)
+            
+            teleportButton.BackgroundColor3 = Color3.fromRGB(0, 120, 215)
+            teleportButton.Text = "TELEPORT"
+        end
+    end
+end
+
+-- Xử lý nút teleport
+teleportButton.MouseButton1Down:Connect(function()
+    if isFlying then return end
+    
+    -- Hiệu ứng nhấn nút
+    teleportButton:TweenSize(UDim2.new(0.75, 0, 0.25, 0), Enum.EasingDirection.Out, Enum.EasingStyle.Quad, 0.1, true)
+    teleportButton.BackgroundColor3 = Color3.fromRGB(0, 100, 180)
+    
+    -- Ngay lập thực hiện teleport
+    teleportToBase()
+end)
+
+teleportButton.MouseButton1Up:Connect(function()
+    if isFlying then return end
+    teleportButton:TweenSize(UDim2.new(0.8, 0, 0.3, 0), Enum.EasingDirection.Out, Enum.EasingStyle.Quad, 0.1, true)
+    teleportButton.BackgroundColor3 = Color3.fromRGB(0, 120, 215)
+end)
+
+-- Xử lý nút fly
+flyButton.MouseButton1Down:Connect(function()
+    if isFlying then 
+        flyButton.Text = "ALREADY FLYING"
+        task.wait(0.3)
+        flyButton.Text = "FLY TO BASE"
+        return 
+    end
+    
+    -- Hiệu ứng nhấn nút
+    flyButton:TweenSize(UDim2.new(0.75, 0, 0.25, 0), Enum.EasingDirection.Out, Enum.EasingStyle.Quad, 0.1, true)
+    flyButton.BackgroundColor3 = Color3.fromRGB(180, 60, 0)
+    
+    -- Ngay lập tức bắt đầu bay
+    task.spawn(flyToBase)
+end)
+
+flyButton.MouseButton1Up:Connect(function()
+    flyButton:TweenSize(UDim2.new(0.8, 0, 0.3, 0), Enum.EasingDirection.Out, Enum.EasingStyle.Quad, 0.1, true)
+    flyButton.BackgroundColor3 = Color3.fromRGB(215, 80, 0)
+end)
+
+-- Xử lý nút cài đặt (ẩn/hiện UI)
+local isUIVisible = true
+settingsButton.MouseButton1Click:Connect(function()
+    isUIVisible = not isUIVisible
+    
+    if isUIVisible then
+        mainFrame.Visible = true
+        settingsButton.Text = "⚙️"
+        
+        -- Hiệu ứng xuất hiện
+        mainFrame:TweenSize(UDim2.new(0, validKeyEntered and 200 or 180, 0, validKeyEntered and 120 or 50), 
+                           Enum.EasingDirection.Out, Enum.EasingStyle.Quad, 0.3, true)
+    else
+        -- Hiệu ứng biến mất
+        mainFrame:TweenSize(UDim2.new(0, 0, 0, validKeyEntered and 120 or 50), 
+                           Enum.EasingDirection.Out, Enum.EasingStyle.Quad, 0.3, true)
+        
+        task.wait(0.3)
+        mainFrame.Visible = false
+        settingsButton.Text = "⚙️"
+    end
+end)
+
+-- Thêm UI vào game
+if game:GetService("RunService"):IsClient() then
+    screenGui.Parent = game.Players.LocalPlayer:WaitForChild("PlayerGui")
+else
+    screenGui.Parent = game:GetService("StarterGui")
+end
+
+-- Thông báo script đã chạy
+print("=== Teleport to Base Script (Fly Updated) ===")
+print("Vị trí đích: X = -86.4, Y = 9.8, Z = -124.2")
+print("Key cần nhập: 'token'")
+print("Fly Height: " .. FLY_HEIGHT .. " studs")
+print("Fly Speed: " .. FLY_SPEED .. " studs/giây (bay ngang)")
+print("Tính năng mới:")
+print("  - Bay ngang với tốc độ 30 (giảm từ 50)")
+print("  - Hiệu ứng GIẬT LÊN XUỐNG khi bay ngang")
+print("  - RỚT XUỐNG LUÔN (không từ từ) khi đến đích")
+print("  - TỰ ĐỘNG OFF khi đã bay xong")
+print("==========================================")
